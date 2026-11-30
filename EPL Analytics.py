@@ -799,7 +799,7 @@ def to_p90(col: str, df, mins_col: str = "mins_p90") -> tuple[str, str]:
     return p90_col, label
 
 
-def radar(df_sel, metrics, labels, title, z_pool=None):
+def radar(df_sel, metrics, labels, title, z_pool=None, show_avg=True):
     """Dark-themed percentile radar chart"""
     if z_pool is None:
         pool = df_sel
@@ -833,6 +833,16 @@ def radar(df_sel, metrics, labels, title, z_pool=None):
     ax.grid(color="#e5e7eb", lw=.6)
     palette = PITCH_COLORS
     patches = []
+    if show_avg:
+        # 母集団の平均値が、母集団内で何パーセンタイルに当たるか（点線）
+        _avg_pct = []
+        for col in metrics:
+            pv = pool[col].dropna()
+            pv_nz = pv[pv > 0]
+            m = pv.mean() if len(pv) else 0.0
+            _avg_pct.append(float((pv_nz <= m).mean()) if (m > 0 and len(pv_nz)) else 0.0)
+        ax.plot(angles, _avg_pct + [_avg_pct[0]], ls="--", lw=1.8, color="#555555", alpha=.85, zorder=5)
+        patches.append(plt.Line2D([0],[0], color="#555555", ls="--", lw=1.8, label="League Avg"))
     for i, (idx, row) in enumerate(df_pct.iterrows()):
         c    = palette[i % len(palette)]
         vals = row[metrics].tolist() + [row[metrics[0]]]
