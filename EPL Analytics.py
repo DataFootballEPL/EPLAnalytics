@@ -806,10 +806,19 @@ def radar(df_sel, metrics, labels, title, z_pool=None, show_avg=True):
     else:
         pool = z_pool
     df_pct = df_sel[metrics].copy()
+    # 母集団が少数(<8)だとパーセンタイルが粗く(2件なら50%/100%のみ)、平均線と重なる。
+    # その場合はmin-max正規化(最小=0.1, 最大=1.0)で表示する。
+    _small_pool = len(pool) < 8
+    def _mm(v, lo, hi):
+        return 0.55 if hi <= lo else 0.1 + 0.9 * (v - lo) / (hi - lo)
     for col in metrics:
         pv = pool[col].dropna()
         if len(pv) == 0:
             df_pct[col] = 0.0
+            continue
+        if _small_pool:
+            _lo, _hi = float(pv.min()), float(pv.max())
+            df_pct[col] = df_pct[col].apply(lambda v, _lo=_lo, _hi=_hi: _mm(v, _lo, _hi))
             continue
         pv_nonzero = pv[pv > 0]
         pv_max     = pv.max()
@@ -838,6 +847,9 @@ def radar(df_sel, metrics, labels, title, z_pool=None, show_avg=True):
         _avg_pct = []
         for col in metrics:
             pv = pool[col].dropna()
+            if _small_pool:
+                _avg_pct.append(_mm(float(pv.mean()), float(pv.min()), float(pv.max())) if len(pv) else 0.0)
+                continue
             pv_nz = pv[pv > 0]
             m = pv.mean() if len(pv) else 0.0
             _avg_pct.append(float((pv_nz <= m).mean()) if (m > 0 and len(pv_nz)) else 0.0)
@@ -2483,7 +2495,7 @@ else:
                                        "Unit Comparison Radar",
                                        z_pool=df_u_radar)
                         st.pyplot(fig_ur, use_container_width=True)
-                        st.caption("相対評価: 比較ユニット内でのパーセンタイル")
+                        st.caption("相対評価: 比較ユニット内での位置（ユニット数が少ない場合は最小=内側・最大=外側のmin-max表示）。破線 = 比較ユニットの平均。")
 
                     st.caption("共出場GW数が5節未満の場合は統計的信頼性が下がります。")
 
