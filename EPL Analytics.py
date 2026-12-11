@@ -807,9 +807,13 @@ def radar(df_sel, metrics, labels, title, z_pool=None, show_avg=True):
         pool = z_pool
     df_pct = df_sel[metrics].copy()
     # 母集団が少数(<8)だとパーセンタイルが粗く(2件なら50%/100%のみ)、平均線と重なる。
-    # その場合はmin-max正規化(最小=0.1, 最大=1.0)で表示する。
+    # その場合は「最大値に対する比」で表示する(差の大きさが分かる)。
     _small_pool = len(pool) < 8
     def _mm(v, lo, hi):
+        # 非負の指標: 最大値に対する比(v/最大)で表示 → 差の大きさが半径に反映される
+        if lo >= 0 and hi > 0:
+            return float(v) / hi
+        # 負値を含む指標のみ min-max (最小=0.1, 最大=1.0)
         return 0.55 if hi <= lo else 0.1 + 0.9 * (v - lo) / (hi - lo)
     for col in metrics:
         pv = pool[col].dropna()
@@ -2495,7 +2499,7 @@ else:
                                        "Unit Comparison Radar",
                                        z_pool=df_u_radar)
                         st.pyplot(fig_ur, use_container_width=True)
-                        st.caption("相対評価: 比較ユニット内での位置（ユニット数が少ない場合は最小=内側・最大=外側のmin-max表示）。破線 = 比較ユニットの平均。")
+                        st.caption("相対評価: 比較ユニット内での位置（ユニット数が少ない場合は「最大値を100%とした比」で表示。差が小さければ半径も近くなります）。破線 = 比較ユニットの平均。")
 
                     st.caption("共出場GW数が5節未満の場合は統計的信頼性が下がります。")
 
